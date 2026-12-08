@@ -147,3 +147,23 @@ task blueGenesStart(type: JavaExec) {
     environment("bluegenes-tool-path", props.getProperty("bluegenes.toolLocation"))
     println "Loading tools from " + props.getProperty("bluegenes.toolLocation")
 }
+
+// Switch off the test pages of the DWR library (debug=false for the dwr-invoker servlet).
+// InterMine releases up to 5.1.1 and 5.0.9 ship web.xml with debug=true; from 5.2.0 and 6.0.0 it is
+// false already and this block can be removed. The build fails if the setting is not found.
+tasks.matching { it.name == 'addStrutsConfig' }.all {
+    doLast {
+        def webXml = file("$buildDir/explodedWebApp/WEB-INF/web.xml")
+        def text = webXml.getText('UTF-8')
+        def dwrDebug = '(<servlet-name>\\s*dwr-invoker\\s*</servlet-name>' +
+            '(?:(?!</servlet>)[\\s\\S])*?' +
+            '<param-name>\\s*debug\\s*</param-name>\\s*' +
+            '<param-value>\\s*)(true|false)(\\s*</param-value>)'
+        def m = (text =~ dwrDebug)
+        if (!m.find()) {
+            throw new GradleException("DWR debug setting not found in " + webXml)
+        }
+        webXml.write(m.replaceFirst('$1false$3'), 'UTF-8')
+        println "DWR debug pages switched off in " + webXml
+    }
+}
